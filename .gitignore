@@ -1,38 +1,22 @@
-# Byte-compiled / optimized
-__pycache__/
-*.py[cod]
-*$py.class
+# Dependencies
+node_modules/
 
-# Virtual environments
-.venv/
-venv/
-env/
-
-# Build
-build/
+# Build output
 dist/
-*.egg-info/
+dist-ssr/
+*.local
 
-# uv
-.uv/
-uv.lock
+# Vite / Vitest cache and coverage
+.vite/
+coverage/
 
-# IDE
-.vscode/
-.idea/
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
 
-# Output
-output/
-*.mp4
-*.webm
-*.png
-*.jpg
-
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
-
-# OS
+# Editor / OS
 .DS_Store
-Thumbs.db
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json

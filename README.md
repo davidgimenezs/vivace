@@ -1,57 +1,112 @@
-# Animation Engine
+# Vivace
 
-A code-aware animation framework for educational programming videos.
-Built from scratch with Skia + FFmpeg, designed for multi-format output
-(YouTube 16:9, Shorts/Reels 9:16).
+Vivace is a code animation render engine for computer science and programming
+education, built for the Club de Programación FIUNA (CPF). It is a self-contained,
+portable, install-free desktop application (Tauri 2 + TypeScript) for producing
+educational video animations of code, data structures, memory models, and related
+CS concepts without writing animation code by hand.
 
-See [design-doc.md](design-doc.md) for the full architecture.
+This repository contains `vivace-core`: the application shell plus the rendering,
+scene, animation, and multi-format output engine that future feature specs build on.
 
-## Quick Start
+## Tech Stack
 
-### Install
+- **Application shell:** Tauri 2 (Rust core + WebView frontend), distributed as
+  portable bundles via GitHub releases.
+- **Engine and GUI:** TypeScript.
+- **Rendering:** HTML Canvas 2D behind a renderer abstraction.
+- **Video encoding:** FFmpeg, bundled as a sidecar binary.
+- **Tests:** Vitest + fast-check (property-based testing).
+
+## Prerequisites
+
+- [Node.js](https://nodejs.org/) 18 or newer (includes `npm`).
+- The [Rust toolchain](https://www.rust-lang.org/tools/install) (`rustc` + `cargo`),
+  required by Tauri to build the desktop application and package bundles.
+- Platform packaging dependencies required by Tauri. See the
+  [Tauri prerequisites guide](https://v2.tauri.app/start/prerequisites/) for the
+  exact system packages per operating system (for example, WebView2 on Windows,
+  Xcode command line tools on macOS, and `webkit2gtk` / build tooling on Linux).
+
+Install the JavaScript dependencies once after cloning:
 
 ```bash
-uv sync
+npm install
 ```
 
-### Render an example
+## Build, Test, and Package
+
+Each task below has a single documented command.
+
+### Build the application
+
+Builds the full desktop application (TypeScript frontend bundle, then the Tauri
+desktop binary):
 
 ```bash
-uv run animate render scenes/example.py:HelloScene --format youtube_hd
-uv run animate render scenes/example.py:HelloScene --format youtube_short
+npm run package
 ```
 
-Output is written to `output/`.
+This runs `tauri build`, which first runs the frontend build
+(`npm run build` → `tsc --noEmit && vite build`) via the configured
+`beforeBuildCommand`, then compiles the Rust core and produces the desktop app.
 
-### List available formats
+To build only the frontend assets (no desktop binary), use:
 
 ```bash
-uv run animate formats
+npm run build
 ```
+
+### Run the full test suite
+
+Runs the complete automated test suite once (unit tests and property-based tests)
+and exits:
+
+```bash
+npm test
+```
+
+For an interactive watch mode during development, use `npm run test:watch`.
+To type-check without emitting output, use `npm run typecheck`.
+
+### Package portable bundles
+
+Packaging uses the same single command on each operating system. Tauri's bundler
+emits the native portable bundles for the OS it runs on (the project's
+`bundle.targets` is set to `"all"`):
+
+```bash
+npm run package
+```
+
+Run this command **on each target operating system** to produce that platform's
+bundles. Tauri does not cross-compile bundles for other operating systems from a
+single host, so per-OS bundles are produced on their respective platforms (CI
+runs this on a matrix of OS runners):
+
+| Operating system | Command            | Typical artifacts                        |
+| ---------------- | ------------------ | ---------------------------------------- |
+| Windows          | `npm run package`  | `.exe` (NSIS) and `.msi` installers      |
+| macOS            | `npm run package`  | `.app` bundle and `.dmg` disk image      |
+| Linux            | `npm run package`  | `.AppImage` and `.deb` packages          |
+
+Built artifacts are written under `src-tauri/target/release/bundle/`.
 
 ## Project Layout
 
 ```
-engine/
-  core/          # Scene, Mobject, Animation, Renderer, Camera, Format
-  primitives/    # Text, Shape, Arrow, CodeBlock
-  semantic/      # Variable, Scope, CallStackFrame (semantic objects)
-  animations/    # FadeIn, Move, WriteCode, Assign...
-  adapters/      # Language parsers (python/, c/, java/) - Phase 2+
-  courses/       # Course-specific helpers - Phase 2+
-  cli.py         # `animate` CLI entry point
-scenes/          # Example & reusable scenes
-tests/
+src/                 TypeScript engine + GUI
+  core/              Core value types and the Result/error model
+  engine/            Scene engine, formats, primitives
+  animation/         Easing and animation system
+  render/            Renderer abstraction, Canvas 2D backend, projection
+  encoding/          Frame-count math and encoding helpers
+  l10n/              Localization service and locale bundles (en, es)
+  persistence/       Project file serialization
+  gui/               Authoring GUI
+src-tauri/           Rust Tauri core (shell, IPC commands, packaging config)
 ```
 
-## Development
+## License
 
-```bash
-uv sync --extra dev
-uv run pytest
-uv run ruff check .
-```
-
-## Status
-
-Phase 1 (Core) — in progress. See roadmap in [design-doc.md](design-doc.md#18-roadmap).
+Vivace is released under the [MIT License](./LICENSE).

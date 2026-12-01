@@ -1,0 +1,35 @@
+{
+  "app.title": "Vivace",
+  "app.attribution": "Club de Programación FIUNA",
+  "app.version": "Version {version}",
+
+  "gui.panel.objects": "Objects",
+  "gui.panel.properties": "Properties",
+  "gui.panel.timeline": "Timeline",
+  "gui.panel.preview": "Preview",
+  "gui.action.add": "Add",
+  "gui.action.remove": "Remove",
+  "gui.action.export": "Export",
+  "gui.property.position": "Position",
+  "gui.property.opacity": "Opacity",
+  "gui.property.scale": "Scale",
+  "gui.property.rotation": "Rotation",
+  "gui.format.label": "Output format",
+  "gui.locale.label": "Language",
+
+  "warning.unsupportedLocale": "Unsupported locale '{locale}' requested; falling back to English.",
+  "warning.missingKey": "Missing text key '{key}'; displaying the key identifier.",
+
+  "error.startup.resourceUnreadable": "Required resource '{resource}' is missing or unreadable.",
+  "error.format.undefined": "Output format '{formatId}' is not defined. Available formats: {availableIds}.",
+  "error.attribute.invalid": "Cannot set '{attribute}' to '{value}': value is out of range.",
+  "error.codeBlock.lineOutOfRange": "Line index {index} is out of range (line count: {lineCount}).",
+  "error.codeBlock.tokenOutOfRange": "Token position {token} on line {index} is out of range.",
+  "error.timeline.queryOutOfRange": "Query time {time}s is outside the scene duration of {duration}s.",
+  "error.timeline.invalidDuration": "Duration {duration}s is invalid; it must not be negative.",
+  "error.camera.zoomOutOfRange": "Zoom factor {zoom} is out of range; it must be between 0.01 and 100.",
+  "error.export.failed": "Export failed: {reason}.",
+  "error.export.noContent": "The scene contains no content to export.",
+  "error.export.encoderTerminated": "Encoding failed: the encoder terminated before completion.",
+  "error.project.malformed": "Project file '{file}' is malformed and could not be opened."
+}

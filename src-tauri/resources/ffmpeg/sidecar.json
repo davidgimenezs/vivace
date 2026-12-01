@@ -1,0 +1,11 @@
+{
+  "$comment": "FFmpeg sidecar metadata (Req 1.4). Describes the bundled FFmpeg binary the EncoderController (task 17.x) spawns. The binary itself is bundled by Tauri as an externalBin sidecar; this manifest is the metadata the startup sequence verifies so a misconfigured/missing encoder is reported as a localized startup error rather than failing at first export.",
+  "name": "ffmpeg",
+  "minimumVersion": "6.0",
+  "containers": ["mp4", "webm"],
+  "codecs": {
+    "mp4": { "video": "libx264", "pixelFormat": "yuv420p" },
+    "webm": { "video": "libvpx-vp9" }
+  },
+  "input": { "format": "rawvideo", "pixelFormat": "rgba" }
+}

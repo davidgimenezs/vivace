@@ -1,0 +1,38 @@
+{
+  "app.title": "Vivace",
+  "app.attribution": "Club de Programación FIUNA",
+  "app.version": "Versión {version}",
+
+  "gui.panel.objects": "Objetos",
+  "gui.panel.properties": "Propiedades",
+  "gui.panel.timeline": "Línea de tiempo",
+  "gui.panel.preview": "Vista previa",
+  "gui.action.add": "Agregar",
+  "gui.action.remove": "Quitar",
+  "gui.action.export": "Exportar",
+  "gui.property.position": "Posición",
+  "gui.property.opacity": "Opacidad",
+  "gui.property.scale": "Escala",
+  "gui.property.rotation": "Rotación",
+  "gui.property.text": "Texto",
+  "gui.property.text": "Texto",
+  "gui.format.label": "Formato de salida",
+  "gui.locale.label": "Idioma",
+  "gui.preview.hint": "Clic para seleccionar, arrastrar para mover, doble clic en texto para editar",
+
+  "warning.unsupportedLocale": "Configuración regional '{locale}' no admitida; se usará inglés.",
+  "warning.missingKey": "Falta la clave de texto '{key}'; se mostrará el identificador de la clave.",
+
+  "error.startup.resourceUnreadable": "El recurso requerido '{resource}' no existe o no se puede leer.",
+  "error.format.undefined": "El formato de salida '{formatId}' no está definido. Formatos disponibles: {availableIds}.",
+  "error.attribute.invalid": "No se puede establecer '{attribute}' en '{value}': el valor está fuera de rango.",
+  "error.codeBlock.lineOutOfRange": "El índice de línea {index} está fuera de rango (cantidad de líneas: {lineCount}).",
+  "error.codeBlock.tokenOutOfRange": "La posición de token {token} en la línea {index} está fuera de rango.",
+  "error.timeline.queryOutOfRange": "El tiempo de consulta {time}s está fuera de la duración de la escena de {duration}s.",
+  "error.timeline.invalidDuration": "La duración {duration}s no es válida; no debe ser negativa.",
+  "error.camera.zoomOutOfRange": "El factor de zoom {zoom} está fuera de rango; debe estar entre 0.01 y 100.",
+  "error.export.failed": "La exportación falló: {reason}.",
+  "error.export.noContent": "La escena no contiene contenido para exportar.",
+  "error.export.encoderTerminated": "La codificación falló: el codificador terminó antes de completarse.",
+  "error.project.malformed": "El archivo de proyecto '{file}' está dañado y no se pudo abrir."
+}

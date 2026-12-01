@@ -1,0 +1,254 @@
+/* Authoring GUI styles (task 18).
+ *
+ * Plain CSS, no framework. Provides a dark, panel-based layout: a header with
+ * branding/version/attribution and the format + locale selectors, a three-pane
+ * body (objects | preview | properties), and a timeline strip beneath. The
+ * preview canvas is constrained by its inline `aspect-ratio` (set from the
+ * active output format) so it always shows the correct shape. */
+
+:root {
+  --vv-bg: #111114;
+  --vv-panel: #1b1b20;
+  --vv-panel-border: #2a2a31;
+  --vv-text: #ebebeb;
+  --vv-muted: #9a9aa5;
+  --vv-accent: #5a96f0;
+  --vv-error: #ff6b6b;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--vv-bg);
+  color: var(--vv-text);
+}
+
+.vv-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.vv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--vv-panel);
+  border-bottom: 1px solid var(--vv-panel-border);
+}
+
+.vv-header__brand {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.vv-header__title {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.vv-header__attribution {
+  color: var(--vv-muted);
+  font-size: 0.85rem;
+}
+
+.vv-header__version {
+  color: var(--vv-muted);
+  font-size: 0.8rem;
+}
+
+.vv-header__controls {
+  display: flex;
+  gap: 1rem;
+}
+
+.vv-header__field {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.75rem;
+  color: var(--vv-muted);
+  gap: 0.2rem;
+}
+
+.vv-app__body {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr) minmax(220px, 1fr);
+  gap: 0.5rem;
+  padding: 0.5rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.vv-panel {
+  background: var(--vv-panel);
+  border: 1px solid var(--vv-panel-border);
+  border-radius: 6px;
+  padding: 0.75rem;
+  overflow: auto;
+}
+
+.vv-panel__title {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--vv-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.vv-object__controls,
+.vv-timeline__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.vv-object__list,
+.vv-timeline__entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vv-object__select {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--vv-text);
+  padding: 0.3rem 0.4rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.vv-object__item--selected .vv-object__select {
+  background: rgba(90, 150, 240, 0.18);
+  border-color: var(--vv-accent);
+}
+
+.vv-prop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.vv-prop__input {
+  width: 6rem;
+}
+
+.vv-prop__input--text {
+  width: 10rem;
+}
+
+.vv-properties__error {
+  color: var(--vv-error);
+  font-size: 0.8rem;
+  margin: 0.5rem 0 0;
+}
+
+.vv-preview__frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(100% - 2rem);
+}
+
+/* The stage is the positioning context for the canvas plus its direct-
+ * manipulation overlays (selection highlight, inline editor). It hugs the
+ * canvas so overlay offsets are measured relative to the rendered surface. */
+.vv-preview__stage {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.vv-preview__canvas {
+  max-width: 100%;
+  max-height: 100%;
+  background: #000;
+  border: 1px solid var(--vv-panel-border);
+  touch-action: none;
+}
+
+/* Selection highlight: a non-interactive outline box sized to the selected
+ * primitive's projected bounds. Pure DOM chrome — never part of the exported
+ * display list. */
+.vv-preview__selection {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid var(--vv-accent);
+  box-shadow: 0 0 0 1px rgba(90, 150, 240, 0.35);
+  background: rgba(90, 150, 240, 0.08);
+  border-radius: 2px;
+}
+
+/* Inline text/code editor overlaid on the primitive being edited. */
+.vv-preview__editor {
+  position: absolute;
+  z-index: 2;
+  font: inherit;
+  background: #232329;
+  color: var(--vv-text);
+  border: 1px solid var(--vv-accent);
+  border-radius: 2px;
+  padding: 0.1rem 0.2rem;
+  resize: none;
+}
+
+.vv-panel--timeline {
+  margin: 0 0.5rem 0.5rem;
+}
+
+.vv-timeline__scrub {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.vv-timeline__playhead {
+  flex: 1;
+}
+
+.vv-timeline__entry {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  color: var(--vv-muted);
+  padding: 0.15rem 0;
+}
+
+button {
+  background: var(--vv-accent);
+  color: #0a0a0a;
+  border: none;
+  border-radius: 4px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+select,
+input {
+  background: #232329;
+  color: var(--vv-text);
+  border: 1px solid var(--vv-panel-border);
+  border-radius: 4px;
+  padding: 0.25rem 0.4rem;
+}

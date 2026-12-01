@@ -1,0 +1,105 @@
+# CI workflow for "proposed changes" (Req 2.1 verification, Req 15.3).
+#
+# Requirement 15.3: "WHEN a change is proposed to the source repository, THE
+# Build_Pipeline SHALL run the automated test suite for that change." This
+# workflow triggers on every pull request and on every push to `main`, running
+# the FULL test suite (TypeScript engine/GUI via Vitest + the Rust core via
+# cargo test) so each proposed change is validated before it can ship in a
+# release (Req 2.1).
+name: CI
+
+# Run on every proposed change: all pull requests, plus direct pushes to main
+# (so the trunk is always validated). (Req 15.3)
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Avoid piling up redundant runs for the same branch/PR; cancel superseded runs.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Frontend: the TypeScript engine + GUI. Runs the type checker and the full
+  # Vitest suite (unit + fast-check property tests). These are the documented
+  # single commands from package.json (Req 15.2 / Req 15.3).
+  # ---------------------------------------------------------------------------
+  frontend:
+    name: Frontend (typecheck + tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20 # satisfies package.json engines (node >= 18)
+          cache: npm
+
+      # Clean, reproducible install from package-lock.json.
+      - name: Install dependencies
+        run: npm ci
+
+      # `tsc --noEmit` — fail the change if it does not type-check.
+      - name: Type check
+        run: npm run typecheck
+
+      # `vitest run` — the FULL automated test suite for the proposed change
+      # (unit + property-based tests). This is the core of Req 15.3.
+      - name: Run test suite
+        run: npm test
+
+  # ---------------------------------------------------------------------------
+  # Rust core: the Tauri 2 native shell. Dedicated job on Ubuntu so we can
+  # install the Linux system dependencies Tauri needs (webkit2gtk, etc.) and
+  # run formatting, lints, and the Rust test suite for the proposed change.
+  # (Req 15.3)
+  # ---------------------------------------------------------------------------
+  rust:
+    name: Rust core (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Tauri 2 build/test dependencies for Linux (WebKitGTK and friends).
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            build-essential \
+            libssl-dev \
+            libayatana-appindicator3-dev
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      # Cache the src-tauri crate's registry + build outputs across runs.
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # Formatting gate.
+      - name: Check formatting
+        working-directory: src-tauri
+        run: cargo fmt --all --check
+
+      # Lint gate (warnings are treated as errors).
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      # Rust unit/integration tests for the native core.
+      - name: Run Rust tests
+        working-directory: src-tauri
+        run: cargo test

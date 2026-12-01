@@ -1,0 +1,15 @@
+{
+  "$comment": "Bundled font manifest (Req 1.4). Lists the fonts shipped inside the bundle so text primitives and code blocks render identically on machines without these fonts installed. Each entry's `file` is resolved relative to this manifest's directory during the startup resource check.",
+  "fonts": [
+    {
+      "family": "Inter",
+      "role": "ui",
+      "file": "inter-regular.ttf"
+    },
+    {
+      "family": "JetBrains Mono",
+      "role": "code",
+      "file": "jetbrains-mono-regular.ttf"
+    }
+  ]
+}

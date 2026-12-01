@@ -1,0 +1,202 @@
+# Release workflow: per-OS portable bundles + checksummed, version-labeled
+# release artifacts (Req 2.1, 2.2, 2.4, 2.5, 15.4).
+#
+# How the requirements map to this workflow:
+#   - Req 2.2 / 2.5: the workflow only runs for tags shaped vMAJOR.MINOR.PATCH,
+#     and `create-release` rejects malformed tags and refuses to re-publish a
+#     version that already has a published release (git tags are unique, so each
+#     accepted tag is a distinct semantic version).
+#   - Req 15.4 / 2.1: `build` packages portable bundles on a matrix of Windows,
+#     macOS, and Linux runners and uploads each OS's bundle as a release asset
+#     labeled with the tag's version.
+#   - Req 2.4: every produced bundle gets a SHA-256 `.sha256` sidecar uploaded
+#     alongside it, so the published checksum can be recomputed and compared.
+name: Release
+
+# Trigger only on semantic-version tags (MAJOR.MINOR.PATCH). The `v*.*.*`
+# pattern is a coarse filter; `create-release` enforces the exact semver shape
+# below. The tag itself is the unique version identifier for the release. (Req 2.2, 2.5)
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Validate the tag is a real MAJOR.MINOR.PATCH version, enforce uniqueness,
+  # and open a draft release the matrix builds will attach assets to.
+  # (Req 2.2, 2.5)
+  # ---------------------------------------------------------------------------
+  create-release:
+    name: Validate version and create draft release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      # The bare MAJOR.MINOR.PATCH version (tag without the leading "v"); the
+      # build job stamps the bundles with this so artifacts carry the tag's
+      # version (Req 2.1, 2.3).
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Reject anything that is not exactly vMAJOR.MINOR.PATCH (Req 2.2).
+      - name: Validate semantic version tag
+        id: version
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' is not a MAJOR.MINOR.PATCH semantic version (expected vX.Y.Z)."
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      # Refuse to re-publish a version that was already released (Req 2.5).
+      - name: Ensure the version is unique
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx 'false'; then
+            echo "::error::A published release for '$TAG' already exists; each release must use a unique version (Req 2.5)."
+            exit 1
+          fi
+
+      # Create the draft release once (idempotent across re-runs).
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "Vivace $TAG" --generate-notes
+          fi
+
+  # ---------------------------------------------------------------------------
+  # Build a portable bundle on each OS, checksum it, and attach the bundle plus
+  # its checksum to the draft release. Tauri does not cross-compile, so each
+  # platform's bundle is produced on a matching host. (Req 15.4, 2.1, 2.4)
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build & publish bundle (${{ matrix.platform }})
+    needs: create-release
+    permissions:
+      contents: write
+    strategy:
+      # Don't cancel the other OS builds if one fails; a release may legitimately
+      # ship bundles for a subset of platforms (Req 1.5).
+      fail-fast: false
+      matrix:
+        platform: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # Linux-only: install the WebKitGTK / GTK system libraries Tauri bundles
+      # against when packaging the AppImage/deb (Req 15.4).
+      - name: Install Tauri system dependencies (Linux)
+        if: matrix.platform == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            build-essential \
+            libssl-dev \
+            libayatana-appindicator3-dev
+
+      # Install frontend deps so the configured beforeBuildCommand (npm run build)
+      # can run during `tauri build`.
+      - name: Install dependencies
+        run: npm ci
+
+      # Stamp the app version from the tag so each produced bundle carries the
+      # release's MAJOR.MINOR.PATCH version (ties artifact version to the tag —
+      # Req 2.1, 2.3). Runs under bash on every OS (GitHub runners ship bash).
+      - name: Set release version from tag
+        shell: bash
+        env:
+          VERSION: ${{ needs.create-release.outputs.version }}
+        run: |
+          node -e "const fs=require('fs');for(const f of ['package.json','src-tauri/tauri.conf.json']){const j=JSON.parse(fs.readFileSync(f,'utf8'));j.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(j,null,2)+'\n');}"
+
+      # Package the portable bundle for this OS. tauri-action runs `tauri build`
+      # (bundle.targets = "all"); with no release inputs it only builds and
+      # exposes the produced bundle paths via the artifactPaths output. (Req 15.4)
+      - name: Build Tauri bundle
+        id: tauri
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Compute a SHA-256 sidecar (`<bundle>.sha256`) for every produced bundle
+      # so the published checksum can be recomputed and compared (Req 2.4).
+      # Uses Node (already set up) for identical behavior across all three OSes.
+      - name: Generate SHA-256 checksums
+        shell: bash
+        env:
+          ARTIFACTS: ${{ steps.tauri.outputs.artifactPaths }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const crypto = require('crypto');
+          const paths = JSON.parse(process.env.ARTIFACTS || '[]');
+          for (const p of paths) {
+            const hash = crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+            const line = `${hash}  ${path.basename(p)}\n`;
+            fs.writeFileSync(`${p}.sha256`, line);
+            process.stdout.write(line);
+          }
+          NODE
+
+      # Attach each bundle and its .sha256 sidecar to the tag's release as
+      # version-labeled assets (Req 2.1, 2.4). --clobber makes re-runs safe.
+      - name: Upload bundles and checksums to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARTIFACTS: ${{ steps.tauri.outputs.artifactPaths }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          node -e "JSON.parse(process.env.ARTIFACTS||'[]').forEach(p=>{console.log(p);console.log(p+'.sha256');})" > files.txt
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            echo "Uploading $f"
+            gh release upload "$TAG" "$f" --clobber
+          done < files.txt
+
+  # ---------------------------------------------------------------------------
+  # Once every OS bundle is attached, flip the draft release to published so the
+  # version-labeled artifacts and checksums become publicly downloadable.
+  # (Req 2.1)
+  # ---------------------------------------------------------------------------
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Mark release as published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "${GITHUB_REF_NAME}" --draft=false
